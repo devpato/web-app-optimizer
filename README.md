@@ -44,6 +44,22 @@ Answering round 3 is your go-ahead to push and open the PR.
 4. **Verifies:** build, tests, measurements again, and an offline check in a real browser.
 5. **Opens a PR** with a comment on each change, and builds the results page.
 
+## vs Lighthouse
+
+Lighthouse tells you what's wrong with a page. This skill runs Lighthouse, then fixes the
+code.
+
+| | Lighthouse | web-app-optimizer |
+|---|---|---|
+| Looks at | One page in a lab browser | Your source code, plus Lighthouse |
+| Output | A score and audit list | Fix commits, a PR with a comment per change, a results page |
+| App data caching | Can't see it | Suggests what to cache and for how long |
+| Repeated API calls | Sees the requests | Finds the cause in the code and fixes it |
+| PWA | No longer audited | Builds it and checks offline |
+
+Lighthouse is free, fast and repeatable, so keep it in CI to catch regressions. Use this skill
+when you want the problems fixed.
+
 ## Data caching
 
 It looks for data that rarely changes but is fetched over and over, and judges how often it
