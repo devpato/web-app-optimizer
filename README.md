@@ -184,3 +184,7 @@ appear in a PR.
   unless that code lives in the repo.
 - Automated accessibility checks can't prove a page is accessible. The PR always lists the
   manual checks (keyboard, screen reader, zoom) still worth doing.
+
+## License
+
+[MIT](LICENSE)
