@@ -1,0 +1,393 @@
+<title>__PAGE_TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: an engineering report. Header + verdict, KPI strip, three measurement panels,
+   then the ledger of what was cached, changed, and left for a person. One column on phones. */
+:root {
+  --page: #f5f6f8;
+  --surface: #ffffff;
+  --ink: #111827;
+  --ink-2: #4b5563;
+  --muted: #6b7280;
+  --hairline: #e3e6eb;
+  --axis: #c9ced6;
+  --accent: #256abf;
+  --before: #86b6ef;
+  --after: #256abf;
+  --good: #0ca30c;
+  --good-ink: #006300;
+  --warn: #fab219;
+  --warn-ink: #8a5a00;
+  --bad: #d03b3b;
+  --bad-ink: #b42323;
+  --good-wash: rgba(12, 163, 12, 0.10);
+  --warn-wash: rgba(250, 178, 25, 0.16);
+  --bad-wash: rgba(208, 59, 59, 0.10);
+  --chip-bg: #eef2f7;
+  --code-bg: #f0f2f5;
+  --shadow: 0 1px 2px rgba(17, 24, 39, 0.06);
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0e1116; --surface: #161a21; --ink: #eef1f5; --ink-2: #c2c8d1; --muted: #9aa3b0;
+    --hairline: #262c35; --axis: #3a414c; --accent: #6da7ec; --before: #1c5cab; --after: #6da7ec;
+    --good: #0ca30c; --good-ink: #3fcf3f; --warn: #fab219; --warn-ink: #fab219; --bad: #e66767; --bad-ink: #f08a8a;
+    --good-wash: rgba(12, 163, 12, 0.16); --warn-wash: rgba(250, 178, 25, 0.14); --bad-wash: rgba(230, 103, 103, 0.14);
+    --chip-bg: #212733; --code-bg: #1f2530; --shadow: none; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0e1116; --surface: #161a21; --ink: #eef1f5; --ink-2: #c2c8d1; --muted: #9aa3b0;
+  --hairline: #262c35; --axis: #3a414c; --accent: #6da7ec; --before: #1c5cab; --after: #6da7ec;
+  --good: #0ca30c; --good-ink: #3fcf3f; --warn: #fab219; --warn-ink: #fab219; --bad: #e66767; --bad-ink: #f08a8a;
+  --good-wash: rgba(12, 163, 12, 0.16); --warn-wash: rgba(250, 178, 25, 0.14); --bad-wash: rgba(230, 103, 103, 0.14);
+  --chip-bg: #212733; --code-bg: #1f2530; --shadow: none; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 28px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
+h2 { font-size: 1.125rem; font-weight: 600; }
+h3 { font-size: 0.95rem; font-weight: 600; }
+p { margin: 0; }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.eyebrow { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.muted { color: var(--muted); }
+.sub { color: var(--ink-2); }
+.panel { background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; box-shadow: var(--shadow); padding: 20px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 16px; }
+.panel-head p { font-size: 0.85rem; }
+
+/* Header */
+header.top { display: grid; gap: 14px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--chip-bg); color: var(--ink-2); font-size: 0.8rem; white-space: nowrap; }
+.chip strong { color: var(--ink); font-weight: 600; }
+.apptype { font-size: 0.9rem; color: var(--ink-2); }
+
+/* Alerts */
+.alert { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--hairline); background: var(--surface); }
+.alert.warning { background: var(--warn-wash); border-color: transparent; }
+.alert.critical { background: var(--bad-wash); border-color: transparent; }
+.alert .icon { grid-row: span 2; width: 22px; height: 22px; }
+.alert h3 { font-size: 0.95rem; }
+.alert p { font-size: 0.9rem; color: var(--ink-2); }
+
+/* KPI tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; padding: 16px; display: grid; gap: 6px; align-content: start; }
+.tile .label { font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+.tile .value { font-size: 1.9rem; font-weight: 600; line-height: 1.1; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tile .from { font-size: 1rem; color: var(--muted); font-weight: 500; }
+.tile .note { font-size: 0.82rem; color: var(--ink-2); }
+.delta { font-size: 0.8rem; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+.delta.good { color: var(--good-ink); }
+.delta.bad { color: var(--bad-ink); }
+.delta.flat { color: var(--muted); }
+
+/* Charts */
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.charts .wide { grid-column: 1 / -1; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.8rem; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.sw.before { background: var(--before); }
+.sw.after { background: var(--after); }
+
+.db { display: grid; gap: 4px; }
+.db-row { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) 4.5rem; align-items: center; gap: 12px; min-height: 40px; }
+.db-label { font-size: 0.86rem; color: var(--ink); line-height: 1.25; }
+.db-label small { display: block; color: var(--muted); font-size: 0.75rem; }
+.db-track { position: relative; height: 28px; }
+.db-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--hairline); }
+.db-bar { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--axis); }
+.dot { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid var(--surface); cursor: default; outline-offset: 2px; }
+.dot.before { background: var(--before); }
+.dot.after { background: var(--after); width: 16px; height: 16px; margin: -8px 0 0 -8px; }
+.dot:focus-visible { outline: 2px solid var(--accent); }
+.dot-val { position: absolute; top: -2px; transform: translateX(-50%); font-size: 0.72rem; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.db-delta { text-align: right; font-variant-numeric: tabular-nums; }
+.db-axis { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) 4.5rem; gap: 12px; }
+.db-axis .ticks { position: relative; height: 18px; border-top: 1px solid var(--axis); }
+.db-axis .ticks span { position: absolute; top: 3px; transform: translateX(-50%); font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.vitals { display: grid; gap: 14px; }
+.vital { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) 4.5rem; gap: 12px; align-items: center; }
+.vital-track { position: relative; height: 34px; }
+.zone { position: absolute; top: 9px; height: 16px; }
+.zone.good { background: var(--good-wash); border-radius: 4px 0 0 4px; }
+.zone.ni { background: var(--warn-wash); }
+.zone.poor { background: var(--bad-wash); border-radius: 0 4px 4px 0; }
+.thr { position: absolute; top: 27px; transform: translateX(-50%); font-size: 0.68rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vital .dot { top: 17px; }
+.zone-key { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.78rem; color: var(--ink-2); }
+.zone-key span { display: inline-flex; gap: 6px; align-items: center; }
+.zk { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+.zk.good { background: var(--good-wash); border: 1px solid var(--good); }
+.zk.ni { background: var(--warn-wash); border: 1px solid var(--warn); }
+.zk.poor { background: var(--bad-wash); border: 1px solid var(--bad); }
+
+details.tableview { margin-top: 14px; font-size: 0.85rem; }
+details.tableview summary { cursor: pointer; color: var(--accent); font-weight: 500; width: fit-content; }
+details.tableview summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.chart-note { margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
+
+/* Tables */
+.tablewrap { overflow-x: auto; margin-top: 4px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 10px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+td { padding: 10px; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.cache-table td:first-child { font-weight: 600; min-width: 9rem; }
+.cache-table td { min-width: 8rem; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.applied { color: var(--good-ink); background: var(--good-wash); }
+.pill.suggestion { color: var(--accent); background: var(--chip-bg); }
+.pill.never { color: var(--bad-ink); background: var(--bad-wash); }
+.pill.na { color: var(--muted); background: var(--chip-bg); }
+
+/* Changes ledger */
+.ledger { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.area { display: grid; gap: 10px; align-content: start; }
+.area-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.area-head .count { font-size: 0.8rem; color: var(--muted); }
+.change { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--hairline); }
+.change:first-of-type { border-top: 0; padding-top: 4px; }
+.change .t { font-weight: 600; font-size: 0.9rem; }
+.change .d { font-size: 0.86rem; color: var(--ink-2); }
+.change .files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.change .files code { font-size: 0.74rem; }
+.sha { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); }
+
+.lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+ul.check { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+ul.check li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; font-size: 0.88rem; }
+ul.check li .why { display: block; color: var(--muted); font-size: 0.8rem; }
+.st { width: 18px; height: 18px; margin-top: 2px; }
+.box { width: 14px; height: 14px; border: 1.5px solid var(--axis); border-radius: 3px; margin-top: 4px; }
+
+footer { font-size: 0.8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; }
+
+/* Tooltip */
+#tip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 0.78rem; padding: 6px 9px; border-radius: 6px; max-width: 260px; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,0.18); }
+
+@media (max-width: 760px) {
+  .charts, .ledger, .lists { grid-template-columns: minmax(0, 1fr); }
+  .db-row, .db-axis, .vital { grid-template-columns: minmax(0, 1fr) 3.5rem; row-gap: 6px; }
+  .db-row { padding-block: 6px 14px; border-bottom: 1px solid var(--hairline); }
+  .db-row:last-of-type { border-bottom: 0; }
+  .vital { padding-bottom: 6px; }
+  .db-label { grid-column: 1 / -1; }
+  .db-axis > :first-child { display: none; }
+  .vital .db-label { grid-column: 1 / -1; }
+  h1 { font-size: 1.45rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dot { transition: transform 120ms ease; }
+  .dot:hover, .dot:focus-visible { transform: scale(1.15); }
+}
+</style>
+
+<div class="wrap" id="app">
+  <noscript><p>This report needs JavaScript to draw its charts. The raw results are in the page source.</p></noscript>
+</div>
+<div id="tip" hidden role="tooltip"></div>
+
+<script id="results-data" type="application/json">__RESULTS_JSON__</script>
+<script>
+(function () {
+  const R = JSON.parse(document.getElementById('results-data').textContent);
+  const app = document.getElementById('app');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Inline `code` in plain strings, everything else escaped.
+  const md = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+  const fmt = (v, unit, digits) => {
+    if (v === null || v === undefined) return 'n/a';
+    const d = digits ?? (Math.abs(v) < 1 && v !== 0 ? 3 : Math.abs(v) < 10 && !Number.isInteger(v) ? 2 : 0);
+    const s = Number(v).toFixed(d);
+    return (s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s) + (unit ? ' ' + unit : '');
+  };
+  const icon = {
+    warning: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z" fill="var(--warn)"/><path d="M12 9v5" stroke="#111827" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.2" fill="#111827"/></svg>',
+    critical: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--bad)"/><path d="M12 7v6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.5" r="1.2" fill="#fff"/></svg>',
+    info: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--accent)"/><path d="M12 11v6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.5" r="1.2" fill="#fff"/></svg>',
+    pass: '<svg class="st" viewBox="0 0 20 20" aria-label="Passed"><circle cx="10" cy="10" r="9" fill="var(--good)"/><path d="m6 10.3 2.6 2.6L14 7.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    fail: '<svg class="st" viewBox="0 0 20 20" aria-label="Failed"><circle cx="10" cy="10" r="9" fill="var(--bad)"/><path d="m7 7 6 6M13 7l-6 6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
+    manual: '<svg class="st" viewBox="0 0 20 20" aria-label="To check by hand"><circle cx="10" cy="10" r="8.2" fill="none" stroke="var(--axis)" stroke-width="1.6"/><circle cx="10" cy="10" r="2.4" fill="var(--muted)"/></svg>',
+    skip: '<svg class="st" viewBox="0 0 20 20" aria-label="Skipped"><circle cx="10" cy="10" r="8.2" fill="none" stroke="var(--axis)" stroke-width="1.6"/><path d="M6.5 10h7" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round"/></svg>'
+  };
+  const html = [];
+  const m = R.meta || {};
+
+  // Header
+  html.push(`<header class="top">
+    <div class="eyebrow">Web app optimizer · results</div>
+    <h1>${esc(m.app)}</h1>
+    ${R.headline ? `<p class="sub" style="max-width:68ch">${md(R.headline)}</p>` : ''}
+    <div class="meta">
+      ${m.branch ? `<span class="chip">Branch <strong class="mono">${esc(m.branch)}</strong></span>` : ''}
+      ${m.base ? `<span class="chip">Base <strong class="mono">${esc(m.base)}</strong></span>` : ''}
+      ${m.pr ? `<span class="chip">PR <strong>${m.prUrl ? `<a href="${esc(m.prUrl)}">${esc(m.pr)}</a>` : esc(m.pr)}</strong></span>` : ''}
+      ${m.commits ? `<span class="chip"><strong>${esc(m.commits)}</strong> commits</span>` : ''}
+      ${m.files ? `<span class="chip"><strong>${esc(m.files)}</strong> files</span>` : ''}
+      ${m.date ? `<span class="chip">${esc(m.date)}</span>` : ''}
+    </div>
+    ${m.appType ? `<p class="apptype"><strong>${esc(m.appType)}</strong>${m.appTypeEvidence ? ' · ' + md(m.appTypeEvidence) : ''}</p>` : ''}
+    ${m.focus ? `<p class="muted" style="font-size:.85rem">Focus: ${esc(m.focus.join(', '))}${m.scope ? ' · Scope: ' + esc(m.scope) : ''}${m.fixLevel ? ' · Fix level: ' + esc(m.fixLevel) : ''}</p>` : ''}
+  </header>`);
+
+  // Alerts
+  (R.alerts || []).forEach((a) => html.push(`<div class="alert ${esc(a.level)}" role="${a.level === 'critical' ? 'alert' : 'note'}">${icon[a.level] || icon.info}<h3>${esc(a.title)}</h3><p>${md(a.body)}</p></div>`));
+
+  // KPI tiles
+  if (R.tiles?.length) {
+    html.push(`<section class="tiles" aria-label="Headline numbers">${R.tiles.map((t) => {
+      const better = t.direction === 'lower' ? t.after < t.before : t.after > t.before;
+      const same = t.after === t.before || t.before === undefined;
+      const cls = same ? 'flat' : better ? 'good' : 'bad';
+      const arrow = same ? '' : t.after > t.before ? '▲' : '▼';
+      const diff = t.before === undefined ? '' : `<span class="delta ${cls}">${arrow} ${fmt(Math.abs(t.after - t.before), t.unit, t.digits)} ${same ? 'no change' : better ? 'better' : 'worse'}</span>`;
+      return `<div class="tile"><span class="label">${esc(t.label)}</span>
+        <span class="value">${t.before !== undefined ? `<span class="from">${fmt(t.before, '', t.digits)} →</span>` : ''}${fmt(t.after, '', t.digits)}${t.unit ? `<span class="from">${esc(t.unit)}</span>` : ''}</span>
+        ${diff}${t.note ? `<span class="note">${md(t.note)}</span>` : ''}</div>`;
+    }).join('')}</section>`);
+  }
+
+  // Dumbbell chart builder (before → after per row, shared linear scale from 0)
+  const niceMax = (v) => { const p = Math.pow(10, Math.floor(Math.log10(v || 1))); for (const s of [1, 2, 2.5, 5, 10]) if (s * p >= v) return s * p; return 10 * p; };
+  function dumbbell(rows, opts) {
+    const max = opts.max ?? niceMax(Math.max(...rows.flatMap((r) => [r.before, r.after])) * 1.08);
+    const ticks = opts.ticks ?? [0, max / 4, max / 2, (3 * max) / 4, max];
+    const pct = (v) => (v / max) * 100;
+    const body = rows.map((r) => {
+      const lo = Math.min(r.before, r.after), hi = Math.max(r.before, r.after);
+      const better = opts.lowerIsBetter ? r.after < r.before : r.after > r.before;
+      const cls = r.after === r.before ? 'flat' : better ? 'good' : 'bad';
+      const d = r.after - r.before;
+      const tipB = `${r.label}: before ${fmt(r.before, opts.unit)}`;
+      const tipA = `${r.label}: after ${fmt(r.after, opts.unit)}${r.note ? ' · ' + r.note : ''}`;
+      return `<div class="db-row">
+        <div class="db-label">${esc(r.label)}${r.note ? `<small>${md(r.note)}</small>` : ''}</div>
+        <div class="db-track">
+          <div class="db-bar" style="left:${pct(lo)}%;width:${pct(hi) - pct(lo)}%"></div>
+          ${r.before !== r.after ? `<span class="dot before" tabindex="0" style="left:${pct(r.before)}%" data-tip="${esc(tipB)}" aria-label="${esc(tipB)}"></span><span class="dot-val" style="left:${pct(r.before)}%;top:-10px">${fmt(r.before)}</span>` : ''}
+          <span class="dot after" tabindex="0" style="left:${pct(r.after)}%" data-tip="${esc(tipA)}" aria-label="${esc(tipA)}"></span>
+          <span class="dot-val" style="left:${pct(r.after)}%;top:${r.before !== r.after ? '19px' : '-10px'}">${fmt(r.after)}</span>
+        </div>
+        <div class="db-delta"><span class="delta ${cls}">${d === 0 ? 'same' : (d > 0 ? '+' : '−') + fmt(Math.abs(d))}</span></div>
+      </div>`;
+    }).join('');
+    const axis = `<div class="db-axis"><div></div><div class="ticks">${ticks.map((t) => `<span style="left:${pct(t)}%">${fmt(t)}</span>`).join('')}</div><div></div></div>`;
+    const table = `<details class="tableview"><summary>Show as table</summary><div class="tablewrap"><table><thead><tr><th>${esc(opts.rowHeader)}</th><th class="num">Before</th><th class="num">After</th><th class="num">Change</th><th>Note</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${fmt(r.before, opts.unit)}</td><td class="num">${fmt(r.after, opts.unit)}</td><td class="num">${r.after - r.before > 0 ? '+' : ''}${fmt(r.after - r.before)}</td><td>${md(r.note || '')}</td></tr>`).join('')}</tbody></table></div></details>`;
+    return `<div class="db" role="group" aria-label="${esc(opts.title)}">${body}${axis}</div>${table}`;
+  }
+  const legend = (b, a) => `<div class="legend"><span><i class="sw before"></i>${esc(b)}</span><span><i class="sw after"></i>${esc(a)}</span></div>`;
+
+  // Vitals bullet rows: good / needs improvement / poor zones, before and after markers
+  function vitals(rows) {
+    const body = rows.map((v) => {
+      const max = Math.max(v.poor * 1.5, v.before * 1.1, v.after * 1.1);
+      const pct = (x) => Math.min(100, (x / max) * 100);
+      const zone = (x) => (x <= v.good ? 'Good' : x <= v.poor ? 'Needs improvement' : 'Poor');
+      const better = v.after < v.before, cls = v.after === v.before ? 'flat' : better ? 'good' : 'bad';
+      const tipB = `${v.name} before: ${fmt(v.before, v.unit)} (${zone(v.before)})`;
+      const tipA = `${v.name} after: ${fmt(v.after, v.unit)} (${zone(v.after)})`;
+      const d = v.after - v.before;
+      return `<div class="vital">
+        <div class="db-label">${esc(v.name)}<small>${esc(zone(v.before))} → <strong style="color:var(--${zone(v.after) === 'Good' ? 'good-ink' : zone(v.after) === 'Poor' ? 'bad-ink' : 'warn-ink'})">${esc(zone(v.after))}</strong></small></div>
+        <div class="vital-track">
+          <div class="zone good" style="left:0;width:${pct(v.good)}%"></div>
+          <div class="zone ni" style="left:${pct(v.good)}%;width:${pct(v.poor) - pct(v.good)}%"></div>
+          <div class="zone poor" style="left:${pct(v.poor)}%;width:${100 - pct(v.poor)}%"></div>
+          <span class="thr" style="left:${pct(v.good)}%">${fmt(v.good, v.unit)}</span>
+          <span class="thr" style="left:${pct(v.poor)}%">${fmt(v.poor, v.unit)}</span>
+          ${v.before !== v.after ? `<span class="dot before" tabindex="0" style="left:${pct(v.before)}%" data-tip="${esc(tipB)}" aria-label="${esc(tipB)}"></span>` : ''}
+          <span class="dot after" tabindex="0" style="left:${pct(v.after)}%" data-tip="${esc(tipA)}" aria-label="${esc(tipA)}"></span>
+        </div>
+        <div class="db-delta"><span class="delta ${cls}">${d === 0 ? 'same' : (d > 0 ? '+' : '−') + fmt(Math.abs(d), v.unit)}</span></div>
+      </div>`;
+    }).join('');
+    const table = `<details class="tableview"><summary>Show as table</summary><div class="tablewrap"><table><thead><tr><th>Metric</th><th class="num">Before</th><th class="num">After</th><th class="num">Good ≤</th><th class="num">Poor &gt;</th></tr></thead><tbody>${rows.map((v) => `<tr><td>${esc(v.name)}</td><td class="num">${fmt(v.before, v.unit)}</td><td class="num">${fmt(v.after, v.unit)}</td><td class="num">${fmt(v.good, v.unit)}</td><td class="num">${fmt(v.poor, v.unit)}</td></tr>`).join('')}</tbody></table></div></details>`;
+    return `<div class="vitals" role="group" aria-label="Core Web Vitals against thresholds">${body}</div>
+      <div class="zone-key" style="margin-top:14px"><span><i class="zk good"></i>Good</span><span><i class="zk ni"></i>Needs improvement</span><span><i class="zk poor"></i>Poor</span></div>${table}`;
+  }
+
+  // Measurement panels
+  const panels = [];
+  if (R.requests?.rows?.length) {
+    panels.push(`<section class="panel wide"><div class="panel-head"><div><h2>API requests per screen</h2><p class="muted">${md(R.requests.subtitle || '')}</p></div>${legend(R.requests.beforeLabel || 'Before', R.requests.afterLabel || 'After')}</div>
+      ${dumbbell(R.requests.rows, { title: 'API requests per screen', rowHeader: 'Screen', lowerIsBetter: true })}
+      ${R.requests.footnote ? `<p class="chart-note">${md(R.requests.footnote)}</p>` : ''}</section>`);
+  }
+  if (R.lighthouse?.scores?.length) {
+    panels.push(`<section class="panel"><div class="panel-head"><div><h2>Lighthouse scores</h2><p class="muted">${md(R.lighthouse.subtitle || '')}</p></div>${legend('Before', 'After')}</div>
+      ${dumbbell(R.lighthouse.scores.map((s) => ({ label: s.name, before: s.before, after: s.after, note: s.note })), { title: 'Lighthouse scores', rowHeader: 'Category', max: 100, ticks: [0, 25, 50, 75, 100] })}</section>`);
+  }
+  if (R.lighthouse?.vitals?.length) {
+    panels.push(`<section class="panel"><div class="panel-head"><div><h2>Core Web Vitals</h2><p class="muted">Against web.dev thresholds (lab)</p></div>${legend('Before', 'After')}</div>
+      ${vitals(R.lighthouse.vitals)}${R.lighthouse.footnote ? `<p class="chart-note">${md(R.lighthouse.footnote)}</p>` : ''}</section>`);
+  }
+  if (panels.length) html.push(`<div class="charts">${panels.join('')}</div>`);
+  else html.push(`<section class="panel"><h2>Measurements</h2><p class="muted" style="margin-top:6px">${md(R.notMeasured || 'Not measured in this run.')}</p></section>`);
+
+  // Data caching
+  if (R.dataCaching?.length) {
+    const label = { applied: 'Cached', suggestion: 'Suggested', never: 'Never cached', na: 'No change' };
+    const counts = R.dataCaching.reduce((a, r) => ((a[r.decision] = (a[r.decision] || 0) + 1), a), {});
+    html.push(`<section class="panel"><div class="panel-head"><div><h2>What was cached</h2><p class="muted">Each piece of API data the app reads, how often it really changes, and what this run did with it. Freshness times are heuristics from the code's write paths.</p></div>
+      <div class="legend">${Object.entries(counts).map(([k, n]) => `<span class="pill ${esc(k)}">${n} ${esc(label[k] || k)}</span>`).join('')}</div></div>
+      <div class="tablewrap"><table class="cache-table"><thead><tr><th>Data</th><th>Decision</th><th>Freshness</th><th>Why (evidence)</th><th>Where cached</th><th>Refreshed when</th></tr></thead><tbody>
+      ${R.dataCaching.map((r) => `<tr><td>${esc(r.data)}<div class="mono muted" style="font-weight:400;font-size:.74rem;margin-top:2px">${esc(r.endpoint)}</div></td>
+        <td><span class="pill ${esc(r.decision)}">${esc(label[r.decision] || r.decision)}</span></td><td>${md(r.freshness || '–')}</td><td>${md(r.evidence)}</td><td>${md(r.layer || '–')}</td><td>${md(r.invalidation || '–')}</td></tr>`).join('')}
+      </tbody></table></div></section>`);
+  }
+
+  // Changes ledger
+  if (R.changes?.length) {
+    html.push(`<section><div class="panel-head" style="margin-bottom:12px"><h2>What changed</h2><p class="muted">${R.changes.reduce((n, a) => n + a.items.length, 0)} changes in ${R.changes.length} areas</p></div>
+      <div class="ledger">${R.changes.map((a) => `<div class="panel area"><div class="area-head"><h3>${esc(a.area)}</h3><span class="count">${a.items.length} ${a.items.length === 1 ? 'change' : 'changes'}</span></div>
+        ${a.items.map((c) => `<div class="change"><span class="t">${md(c.title)}</span>${c.detail ? `<span class="d">${md(c.detail)}</span>` : ''}
+          <div class="files">${(c.files || []).map((f) => `<code>${esc(f)}</code>`).join('')}${c.commit ? `<span class="sha">${esc(c.commit)}</span>` : ''}</div></div>`).join('')}</div>`).join('')}</div></section>`);
+  }
+
+  // Needs a human / verification / found / not applied
+  const lists = [];
+  if (R.human?.length) lists.push(`<section class="panel"><div class="panel-head"><h2>Needs a person</h2><span class="muted" style="font-size:.85rem">${R.human.length} items</span></div><ul class="check">${R.human.map((h) => `<li><span class="box" aria-hidden="true"></span><span>${md(h.text)}${h.file ? `<span class="why"><code>${esc(h.file)}</code></span>` : ''}</span></li>`).join('')}</ul></section>`);
+  if (R.verification?.length) lists.push(`<section class="panel"><div class="panel-head"><h2>How it was verified</h2></div><ul class="check">${R.verification.map((v) => `<li>${icon[v.status] || icon.manual}<span>${md(v.text)}${v.detail ? `<span class="why">${md(v.detail)}</span>` : ''}</span></li>`).join('')}</ul></section>`);
+  if (R.found?.length) lists.push(`<section class="panel"><div class="panel-head"><h2>Found while auditing</h2><span class="muted" style="font-size:.85rem">Not changed</span></div><ul class="check">${R.found.map((f) => `<li>${icon.manual}<span>${md(f)}</span></li>`).join('')}</ul></section>`);
+  if (R.notApplied?.length) lists.push(`<section class="panel"><div class="panel-head"><h2>Not applied</h2></div><ul class="check">${R.notApplied.map((n) => `<li>${icon.skip}<span>${md(n.text)}<span class="why">${md(n.reason)}</span></span></li>`).join('')}</ul></section>`);
+  if (lists.length) html.push(`<div class="lists">${lists.join('')}</div>`);
+
+  html.push(`<footer><span>Generated by the web-app-optimizer skill${m.generated ? ' · ' + esc(m.generated) : ''}</span><span>Standards: web.dev performance, PWA and accessibility guidance</span></footer>`);
+  app.innerHTML = html.join('');
+
+  // Tooltip for chart marks (hover and keyboard focus)
+  const tip = document.getElementById('tip');
+  const show = (el) => {
+    tip.textContent = el.dataset.tip; tip.hidden = false;
+    const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+    let x = r.left + r.width / 2 - t.width / 2; x = Math.max(8, Math.min(x, window.innerWidth - t.width - 8));
+    let y = r.top - t.height - 8; if (y < 8) y = r.bottom + 8;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  };
+  const hide = () => { tip.hidden = true; };
+  app.addEventListener('pointerover', (e) => { const d = e.target.closest('[data-tip]'); if (d) show(d); });
+  app.addEventListener('pointerout', (e) => { if (e.target.closest('[data-tip]')) hide(); });
+  app.addEventListener('focusin', (e) => { const d = e.target.closest('[data-tip]'); if (d) show(d); });
+  app.addEventListener('focusout', hide);
+  window.addEventListener('scroll', hide, { passive: true });
+})();
+</script>

@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "app": "School Portal",
+    "branch": "perf/web-app-optimizer-full",
+    "base": "main",
+    "pr": "Draft, not pushed (no remote)",
+    "commits": 5,
+    "files": 16,
+    "date": "December 1, 2026",
+    "appType": "SPA",
+    "appTypeEvidence": "Vite + React 18, `createRoot` in `web/src/main.tsx`, react-router with 3 routes, separate Express JSON API in `server/`",
+    "focus": ["Performance", "Caching", "PWA and offline", "Accessibility"],
+    "scope": "Whole app",
+    "fixLevel": "Safe + reviewed",
+    "generated": "school-app sample, live run"
+  },
+  "headline": "The class page now loads the student roster once instead of three times, and not at all when you come back to it. In-app links no longer reload the page, the app installs and opens offline, and Lighthouse accessibility reaches 100.",
+  "alerts": [
+    {
+      "level": "warning",
+      "title": "Lab LCP got slower and crosses the 2.5 s line",
+      "body": "2.25 s → 2.56 s in Lighthouse's simulated mobile run. About 160 ms comes from the roster now rendering first, so the student list became the measured element; about 150 ms comes from the PWA's manifest and icon downloads. Real network timing is faster on this branch (API calls finish at 41 ms instead of 60 ms). The PWA was kept by choice; drop commit `f927cd3` to undo it."
+    }
+  ],
+  "tiles": [
+    { "label": "Roster requests per class view", "before": 3, "after": 1, "direction": "lower", "note": "0 on a revisit within 10 minutes" },
+    { "label": "API requests, class page", "before": 13, "after": 11, "direction": "lower", "note": "First visit, 5 students" },
+    { "label": "Lighthouse accessibility", "before": 90, "after": 100, "direction": "higher", "note": "Attendance checkboxes now have names" },
+    { "label": "Largest Contentful Paint", "before": 2.25, "after": 2.56, "unit": "s", "digits": 2, "direction": "lower", "note": "Lab, simulated mobile. See the warning above." }
+  ],
+  "requests": {
+    "subtitle": "Headless Chrome on the built app with sample data (5 students). Fewer is better.",
+    "beforeLabel": "main",
+    "afterLabel": "This branch",
+    "rows": [
+      { "label": "Class page, first visit", "before": 13, "after": 11, "note": "Roster 3 → 1" },
+      { "label": "Class page, revisit", "before": 11, "after": 9, "note": "Roster 3 → 0, plus 1 page view" },
+      { "label": "Class page, full reload", "before": 13, "after": 11 },
+      { "label": "Enroll page", "before": 2, "after": 3, "note": "+1 page view `main` never sent" }
+    ],
+    "footnote": "The extra request on the Enroll page and the revisit is the `page_view` event. `main` skipped it on in-app navigation, so its analytics undercounted."
+  },
+  "lighthouse": {
+    "subtitle": "Lighthouse 13.6.0, mobile, `/classes/1`, 2 runs each",
+    "scores": [
+      { "name": "Performance", "before": 99, "after": 97 },
+      { "name": "Accessibility", "before": 90, "after": 100 },
+      { "name": "Best practices", "before": 100, "after": 100 }
+    ],
+    "vitals": [
+      { "name": "LCP", "unit": "s", "before": 2.25, "after": 2.56, "good": 2.5, "poor": 4.0 },
+      { "name": "CLS", "unit": "", "before": 0.002, "after": 0.002, "good": 0.1, "poor": 0.25 },
+      { "name": "TBT (lab proxy for INP)", "unit": "ms", "before": 24, "after": 0, "good": 200, "poor": 600 },
+      { "name": "FCP", "unit": "s", "before": 0.6, "after": 0.6, "good": 1.8, "poor": 3.0 }
+    ],
+    "footnote": "CLS after varied between 0.002 and 0.013 across runs; both are well inside Good. TBT thresholds are Lighthouse's lab guide."
+  },
+  "dataCaching": [
+    { "data": "Class roster", "endpoint": "GET /api/classes/:id/students", "decision": "applied", "freshness": "Up to 10 min", "evidence": "Fetched 3 times per class view. Only the student edit form and the nightly SIS import change it. Contains student personal data.", "layer": "In-memory query cache, per tenant and class. Never HTTP or service worker.", "invalidation": "Student save clears it; the 10 min limit covers the nightly import." },
+    { "data": "Course catalog", "endpoint": "GET /api/courses", "decision": "suggestion", "freshness": "Up to 1 h", "evidence": "Admin-only writes, \"a few times per term\".", "layer": "Query cache per tenant + ETag revalidation", "invalidation": "Time limit (no writer in the app)" },
+    { "data": "Countries, grade levels", "endpoint": "GET /api/lookups/*", "decision": "suggestion", "freshness": "1 day", "evidence": "Nothing in the code writes them.", "layer": "Query cache + public browser cache", "invalidation": "None needed" },
+    { "data": "Class details, schedule", "endpoint": "GET /api/classes/:id, /schedule", "decision": "suggestion", "freshness": "1 h", "evidence": "No writer in the repo (thin evidence).", "layer": "Query cache per class and tenant", "invalidation": "Any future edit screen" },
+    { "data": "Grade averages", "endpoint": "GET /api/students/:id/grades", "decision": "suggestion", "freshness": "Don't cache", "evidence": "One request per student; sensitive.", "layer": "Backend: one batch endpoint", "invalidation": "–" },
+    { "data": "Attendance", "endpoint": "GET /api/classes/:id/attendance", "decision": "na", "freshness": "Live", "evidence": "Written by the same screen that shows it. Already refreshed on every mark.", "layer": "–", "invalidation": "Already on save" },
+    { "data": "Balance, unread count, tracking", "endpoint": "/api/payments/balance, /notifications/unread, /track", "decision": "never", "freshness": "Never", "evidence": "Financial, polled every 10 s, or a GET that writes to the database.", "layer": "–", "invalidation": "–" }
+  ],
+  "changes": [
+    { "area": "Caching", "items": [
+      { "title": "One shared, cached class roster", "detail": "Three components shared one query: fresh for 10 min, kept 30 min, memory only, no retries or focus refetch (matches the old behaviour).", "files": ["web/src/api/queries.ts", "StudentList.tsx", "StudentCount.tsx", "AttendanceSheet.tsx"], "commit": "51936e5" },
+      { "title": "Student save refreshes the roster", "detail": "The edit form now uses a mutation that clears the cached rosters for the tenant.", "files": ["StudentEditForm.tsx"], "commit": "51936e5" }
+    ]},
+    { "area": "Performance", "items": [
+      { "title": "In-app links instead of full page reloads", "detail": "Nav uses react-router `<Link>`; page views are tracked per route change; courses load once per app load.", "files": ["Layout.tsx"], "commit": "6f21149" },
+      { "title": "Parallel requests", "detail": "Grades load together instead of one by one; class details and schedule load at the same time.", "files": ["StudentList.tsx", "ClassPage.tsx"], "commit": "6f21149" },
+      { "title": "No polling in hidden tabs", "detail": "The unread-count poll pauses while the tab is hidden and catches up when it's shown.", "files": ["Layout.tsx"], "commit": "6f21149" },
+      { "title": "No layout shift from faster data", "detail": "The class heading reserves its line, so the list no longer jumps when the name arrives.", "files": ["ClassPage.tsx"], "commit": "1f4862a" }
+    ]},
+    { "area": "PWA and offline", "items": [
+      { "title": "Installable app", "detail": "Manifest with name, standalone display and 192, 512 and maskable icons (placeholders).", "files": ["vite.config.ts", "web/public/icons/"], "commit": "f927cd3" },
+      { "title": "Opens offline", "detail": "The service worker precaches the app shell. API responses are never cached.", "files": ["vite.config.ts"], "commit": "f927cd3" },
+      { "title": "Update prompt", "detail": "A new version waits for the user to click Reload instead of taking over open tabs.", "files": ["UpdatePrompt.tsx", "main.tsx"], "commit": "f927cd3" }
+    ]},
+    { "area": "Accessibility", "items": [
+      { "title": "Named attendance checkboxes", "detail": "Each checkbox reads as \"<name> present\" to screen readers.", "files": ["AttendanceSheet.tsx"], "commit": "d0f8f3b" },
+      { "title": "Email field type and autofill", "detail": "`type=\"email\"` and `autoComplete=\"email\"` on the student email field.", "files": ["StudentEditForm.tsx"], "commit": "d0f8f3b" }
+    ]}
+  ],
+  "human": [
+    { "text": "Replace the placeholder theme colour and the three generated icons with brand assets", "file": "web/vite.config.ts" },
+    { "text": "Add a batch grades endpoint so the class page makes one request instead of one per student", "file": "web/src/components/StudentList.tsx" },
+    { "text": "Visible labels for the Country and Grade level selects and the Email field" },
+    { "text": "Give the unread count text, like \"3 unread notifications\"" },
+    { "text": "A page title for each route (all routes say \"School Portal\")" },
+    { "text": "Style the \"A new version is available\" banner" },
+    { "text": "Hosting headers: `/assets/*` cached for a year, `index.html` and `sw.js` with `no-cache`, compression on the API" }
+  ],
+  "verification": [
+    { "text": "`vite build` passes", "status": "pass" },
+    { "text": "Strict TypeScript check passes on `main` and the branch", "status": "pass", "detail": "Stand-in check with temporary types; the repo's own `npm run build` fails on `main` too (no `tsconfig.json`)." },
+    { "text": "Service worker installs and controls the page", "status": "pass", "detail": "Headless Chrome: manifest parses with 3 icons." },
+    { "text": "Offline visit to `/enroll` shows the app", "status": "pass", "detail": "No `/api` responses in Cache Storage, no console errors." },
+    { "text": "Lint", "status": "skip", "detail": "No ESLint config in the repo." },
+    { "text": "Edit a student and confirm the roster refreshes", "status": "manual" },
+    { "text": "Keyboard and screen-reader pass of the attendance sheet", "status": "manual" }
+  ],
+  "found": [
+    "Nav links go to `/courses/:id`, which has no route",
+    "`GET /api/lookups/grade-levels` returns `{ label }` rows but the Enroll page renders strings, so it will crash once data exists",
+    "Some API handlers skip the tenant or user filter: schedule, grade levels, unread count, balance",
+    "`GET /api/track` writes to the database; it should be a POST or `sendBeacon`"
+  ],
+  "notApplied": [
+    { "text": "Caching for the course catalog, lookups, class details and schedule", "reason": "Not ticked at intake; listed as suggestions above." },
+    { "text": "Label wording, page titles, unread-count text", "reason": "Wording needs a person; outside the Safe + reviewed fix level." }
+  ]
+}
