@@ -87,8 +87,17 @@ Pick the shape from the app type:
 
 | App | Approach |
 |---|---|
-| Server-rendered (any framework with SSR) | Nonce per response: `script-src 'nonce-{random}' 'strict-dynamic'`, nonce added to every script tag. Next: middleware sets the header and the nonce; Angular SSR: `CSP_NONCE` / `ngCspNonce`; SvelteKit: `kit.csp` with `mode: 'auto'`. |
-| Static SPA or static site | Hashes: `script-src 'sha256-...' 'strict-dynamic'` for each inline script, or move inline scripts to files. Angular 19+: `"security": { "autoCsp": true }` in the build options does this and writes a meta tag. |
+| Server-rendered (any framework with SSR) | Nonce per response: `script-src 'nonce-{random}' 'strict-dynamic'`, nonce added to every script tag. Next: middleware sets the header and the nonce (name the header `Content-Security-Policy-Report-Only`); Angular SSR: `CSP_NONCE` / `ngCspNonce`; SvelteKit: `kit.csp` with `mode: 'auto'`, directives under `reportOnly`, not `directives`. |
+| Static SPA or static site | Hashes: `script-src 'sha256-...' 'strict-dynamic'` for each inline script, or move inline scripts to files. Send the policy as a Report-Only header from the server (section 4). Get each hash from the built HTML: `printf '%s' '<script body>' \| openssl dgst -sha256 -binary \| openssl base64`. A build-tool upgrade can change an inline script, so the PR notes that the hash must be checked after upgrades. |
+
+**Framework helpers that enforce.** Some helpers can only write an enforced policy. Angular
+19+ `"security": { "autoCsp": true }` hashes the inline scripts and writes the policy into
+`index.html` as a `<meta>` tag, and a meta tag can't be report-only, so turning it on
+**is** enforcing: class H, never applied in this run. Put it in "Needs a person" as the
+enforcement step, and say that once it's on, `script-src` comes out of the server header so
+the two policies don't conflict. The same goes for any helper whose output is a meta tag or an
+enforced header with no report-only option: use it only for the enforcement step. Before
+using a helper, check which header or tag it actually writes in the built output.
 
 Base policy, Report-Only first:
 
@@ -130,7 +139,8 @@ needs a real header.
 
 The PR's "Needs a person" list gets the enforcement step: watch reports or the console over the
 main flows for about a week, add what is legitimately missing, then rename the header to
-`Content-Security-Policy`.
+`Content-Security-Policy` (or, for Angular, turn on `autoCsp` and drop `script-src` from the
+header, as above).
 
 ## 4. Where to set them
 
