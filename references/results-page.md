@@ -54,6 +54,11 @@ All fields are optional unless marked; sections without data are skipped. String
   "dataCaching": [ { "data": "Class roster", "endpoint": "GET /api/…",
                      "decision": "applied|suggestion|never|na", "freshness": "Up to 10 min",
                      "evidence": "…", "layer": "…", "invalidation": "…" } ],
+  "securityHeaders": { "subtitle": "`curl -sI` on /, main-*.js and /api/…, before and after",
+                      "rows": [ { "header": "X-Frame-Options / frame-ancestors",
+                                  "before": "missing|weak|report-only|ok", "after": "missing|weak|report-only|ok",
+                                  "value": "DENY / 'none'", "note": "…" } ],
+                      "footnote": "…" },
   "changes": [ { "area": "Caching", "items": [ { "title": "…", "detail": "…", "files": ["…"], "commit": "51936e5" } ] } ],
   "human": [ { "text": "…", "file": "path" } ],
   "verification": [ { "text": "…", "status": "pass|fail|manual|skip", "detail": "…" } ],
@@ -70,6 +75,9 @@ FCP 1.8 / 3.0 s, TTFB 0.8 / 1.8 s. TBT is Lighthouse's lab proxy for INP (200 / 
 - The headline and alerts are read first. Lead with what changed for users, and put any
   regression in an alert, not only in a chart.
 - Tiles: the 3 or 4 numbers that matter most, each with a measured before and after.
+- `securityHeaders` rows come from the before and after `curl -sI` checks, one row per
+  header (security-headers.md section 2), including ones left as they were. A CSP shipped
+  Report-Only has `after: "report-only"`, never `ok`.
 - Decisions in `dataCaching` mirror the findings list: `applied` (cached in this run),
   `suggestion` (not ticked or out of scope), `never` (must not be cached), `na` (no change needed).
 - Keep it consistent with the PR body; the page is the visual version of the same facts.

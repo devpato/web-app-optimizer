@@ -2,24 +2,26 @@
 name: web-app-optimizer
 description: >-
   Audit and fix a web app's performance (Core Web Vitals), PWA setup (manifest, service worker,
-  caching, offline, install) and accessibility (WCAG 2.2 AA) against web.dev standards, suggest
+  caching, offline, install), accessibility (WCAG 2.2 AA) and security headers (CSP in
+  report-only mode, framing, HSTS) against web.dev standards, suggest
   caching for the app's own data that rarely changes (e.g. a student roster), then open a PR
   with a review comment on every changed hunk and a results page with charts. Detects the app type from the code, then asks a
   short questionnaire (focus, scope, fix level, which data to cache, offline, update flow, PR
   settings). Use whenever the user asks to optimize, speed up, audit or "make fast" a web app,
   improve Lighthouse or PageSpeed scores, fix Core Web Vitals, build a PWA or offline support,
   choose caching strategies, cache API data or cut repeated requests, or fix frontend
-  accessibility, even without saying "web.dev" or "PWA". Also for `/web-app-optimizer`. Not
-  for backend-only work like slow SQL or N+1 queries.
+  accessibility or missing security headers (CSP, clickjacking, HSTS), even without saying
+  "web.dev" or "PWA". Also for `/web-app-optimizer`. Not for backend-only work like slow SQL or
+  N+1 queries, and not a code security review (XSS, auth, access control).
 ---
 
 # Web App Optimizer
 
-Turn a web app's frontend into one that meets web.dev's performance, PWA and accessibility
-guidance, ship the changes as a reviewable PR, and annotate the PR so a reviewer understands
+Turn a web app's frontend into one that meets web.dev's performance, PWA, accessibility and
+security-header guidance, ship the changes as a reviewable PR, and annotate the PR so a reviewer understands
 every change without re-deriving it.
 
-The three reference files hold the actual rules, each with a "what to grep for" hint and code
+The reference files hold the actual rules, each with a "what to grep for" hint and code
 fixes. Read the ones that match the focus areas the user picks:
 
 | Focus area | Reference | Source |
@@ -27,6 +29,7 @@ fixes. Read the ones that match the focus areas the user picks:
 | Performance (CWV, loading, fonts, images, JS, HTTP caching, compression, bfcache) | [references/performance.md](references/performance.md) | web.dev/performance |
 | PWA (manifest, install, service worker, caching strategies, offline, updates) | [references/pwa.md](references/pwa.md) | web.dev/explore/progressive-web-apps |
 | Accessibility (semantics, names, forms, focus, contrast, motion) | [references/accessibility.md](references/accessibility.md) | web.dev/accessibility |
+| Security headers, chosen in intake round 3 (CSP in report-only mode, framing, HSTS, referrer, permissions, COOP) | [references/security-headers.md](references/security-headers.md) | web.dev/articles/security-headers |
 | Caching focus: HTTP headers (performance.md section 9) plus business-data caching (which API data to cache, layer, TTL, invalidation) | [references/data-caching.md](references/data-caching.md) | web.dev caching + skill heuristics |
 
 PR body and comment formats live in [references/pr-format.md](references/pr-format.md). The
@@ -53,9 +56,16 @@ repo already answers gets asked. Read, at minimum:
 - Framework config: `next.config.*`, `nuxt.config.*`, `vite.config.*`, `angular.json`,
   `webpack.config.*`, `svelte.config.*`, `astro.config.*`, `gatsby-config.*`.
 - Server/CDN headers config: `nginx.conf`, `.htaccess`, `_headers`, `vercel.json`,
-  `netlify.toml`, `firebase.json`, server middleware.
+  `netlify.toml`, `firebase.json`, `Caddyfile` / `*.caddyfile` / `caddy.json` (also a `caddy`
+  image or `caddy.*` labels in `docker-compose.*`), server middleware. If none is in the repo
+  but a URL is, read the live response's `server` header (`curl -sI <url>`): the server is
+  then known even though its config lives elsewhere, and server fixes become **human** items
+  with the snippet for that server in the PR body.
 - Existing PWA pieces: `*.webmanifest` / `manifest.json`, `sw.js` / `service-worker.*`,
-  `workbox-*` deps, `vite-plugin-pwa`, `@angular/service-worker`, `next-pwa`.
+  `workbox-*` deps, `vite-plugin-pwa`, `@angular/service-worker`, `next-pwa`, and every
+  `serviceWorker.register(` call, including workers that only do push or messaging
+  (`push-sw.js`, `firebase-messaging-sw.js`, `OneSignalSDKWorker.js`). An app that already
+  has a worker follows [references/pwa.md](references/pwa.md) section 1a.
 - Repo conventions: `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.github/pull_request_template.md`,
   branch naming rules, the default branch (`git symbolic-ref refs/remotes/origin/HEAD`).
   Repo rules beat this skill's defaults (branch names, PR template, required tickets, lint commands).
@@ -102,7 +112,9 @@ recommend from detection. Three rounds at most:
 - **Round 2, caching and offline** (only the questions that apply to the focus areas picked):
   which business data to cache (multi-select, built from the data inventory), offline level,
   service worker update flow, and brand colour or icon source only if PWA was picked.
-- **Round 3, delivery:** branch name or ticket key, base branch, draft or ready. Skip
+- **Round 3, security headers and delivery:** whether to add security headers (asked on every
+  run, since the 4-option Focus question has no room for it; skipped when the live headers are
+  already good), branch name or ticket key, base branch, draft or ready. Skip
   anything the repo rules or the user already settled. If nothing is left to ask, state the
   defaults you will use instead.
 
@@ -175,7 +187,8 @@ Things to keep in mind while auditing:
 
 Apply fixes area by area, one commit per area (or per logical group), with messages like
 `perf: preload and prioritise hero image`, `a11y: label form inputs on checkout`,
-`pwa: add service worker with offline fallback`, `perf(data): cache student roster for 10 min`.
+`pwa: add service worker with offline fallback`, `perf(data): cache student roster for 10 min`,
+`sec: add security headers and report-only CSP`.
 Small commits make the PR reviewable and
 revertable.
 
@@ -217,6 +230,9 @@ Guidelines:
   panes often can't register service workers; if so, use the `chrome-devtools` MCP, Playwright,
   or the `puppeteer-core` that `npx lighthouse` already downloaded, driving headless Chrome.
   Lighthouse 12+ no longer has a PWA category, so it can't do this check for you.
+- For security headers, `curl -sI` the HTML, a static asset and an API response before and
+  after, and load the main flows with DevTools open to read any CSP violations
+  (security-headers.md section 5). Never switch CSP from Report-Only to enforced in this run.
 - Fixes can create new failures (turning a div into a link can fail `target-size`); re-read
   the after-report's failing audits, not just the scores.
 - If a change regresses a metric or breaks a test you can't fix, revert that change and move
@@ -279,7 +295,8 @@ genuinely variable choices:
   offline fallback. `no-store` only on genuinely sensitive pages (it blocks bfcache).
 - Service worker file: stable URL at the app root, served `no-cache`, registered after `load`,
   versioned cache names cleaned up in `activate`, only 200 responses cached, no unconditional
-  `skipWaiting()`.
+  `skipWaiting()` once the worker caches anything (an existing push-only worker's is fine; see
+  pwa.md section 1a). One worker per scope: merge into an existing worker, never add a second.
 - Accessibility target: WCAG 2.2 AA, the current version (web.dev says to follow the latest),
   unless the repo or user names another.
   A Lighthouse score of 100 doesn't prove accessibility; say so in the PR.

@@ -9,7 +9,7 @@ https://web.dev/articles/pwa-checklist,
 https://developer.chrome.com/docs/workbox/caching-strategies-overview
 
 ## Contents
-1. Choose the implementation path
+1. Choose the implementation path (1a: the app already has a service worker)
 2. Manifest
 3. Installability and install prompt
 4. Service worker registration and lifecycle
@@ -35,7 +35,49 @@ assets, which hand-rolled workers get wrong most often.
 | Server-rendered MPA / static site | Workbox CLI `injectManifest` in the build, or the vanilla worker below |
 
 Don't add a second service worker next to an existing one; extend the existing one. One SW per
-scope.
+scope. Section 1a says how.
+
+### 1a. The app already has a service worker
+
+Many apps that "have no PWA" still have a worker for push or messaging only. Find it before
+touching anything:
+
+- `rg -n "serviceWorker\.register\(|provideServiceWorker|ServiceWorkerModule|getToken\(" src`
+  and look in the static folder (`public/`, `static/`) for `*sw*.js`, `*worker*.js`,
+  `firebase-messaging-sw.js`, `OneSignalSDKWorker.js`.
+- Read the worker and list its listeners: `fetch` (it already caches), or only `push`,
+  `notificationclick`, `message`, `sync`, `install`/`activate`. Write that list in the
+  findings; the PR must show those capabilities still work.
+
+Why it matters: a page that registers a different script at the same scope **replaces** the
+existing worker; it does not run alongside it. The registration and its push subscription
+survive, but if the new script has no `push` listener, notifications stop arriving, and Chrome
+may show a generic "site updated in the background" notice instead. So `ng add @angular/pwa`
+or `vite-plugin-pwa`'s `generateSW` on such an app silently breaks push.
+
+Merge into one worker, keeping the existing worker's URL when you can (installed clients
+keep checking that URL for updates; renaming it works, but only once each client loads the new
+page code that registers the new name):
+
+| Stack | How to merge |
+|---|---|
+| Angular (ngsw) | Keep the existing file as the entry point and load ngsw from it: `importScripts('./ngsw-worker.js');` as the first line, then the existing push listeners. Register that file with `provideServiceWorker('push-sw.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:30000' })` (use the real file name) and delete the old manual `register()` call. Make sure the build still copies the file (it sits in `public/` or in `angular.json` `assets`). ngsw shows its own notification only for payloads with a `notification` key and handles `notificationclick` for those; if the backend already sends that shape, drop the custom `push` listener so each message shows once, otherwise keep it. |
+| Workbox / `vite-plugin-pwa` | Switch to `injectManifest` with the existing worker as the source (`srcDir` + `filename`) and add `precacheAndRoute(self.__WB_MANIFEST)` plus the chosen routes to it. |
+| Firebase Cloud Messaging | Firebase registers `firebase-messaging-sw.js` itself unless told otherwise. Put the messaging code in the merged worker and pass that registration: `getToken(messaging, { vapidKey, serviceWorkerRegistration: reg })`. |
+| Hand-rolled | Add the fetch, precache and cleanup code from sections 5 to 7 to the existing file. |
+
+- `self.skipWaiting()` and `clients.claim()` in a push-only worker are harmless: there are no
+  cached assets for versions to disagree about. Once the merged worker caches, an unconditional
+  `skipWaiting()` becomes the risk section 8 describes: put it behind the update flow chosen at
+  intake. ngsw manages its own activation, so with ngsw remove the custom `install`/`activate`
+  handlers rather than keeping both.
+- Two `fetch` handlers in one worker: the first to call `respondWith()` wins (section 9).
+  When importing ngsw or Workbox, add no `fetch` listener of your own.
+- Class R. In the review comment, list each original listener and say where it lives now.
+- Verify in a real browser (section 10 plus): the registration's script is the merged file
+  and "activated"; `(await navigator.serviceWorker.ready).pushManager.getSubscription()` is
+  still non-null for a subscribed user; DevTools > Application > Service workers > Push shows
+  one notification, and clicking it opens or focuses the app as before.
 
 ## 2. Manifest (https://web.dev/learn/pwa/web-app-manifest)
 
@@ -322,6 +364,8 @@ navigator.serviceWorker.addEventListener('controllerchange', () => {
       `scope`, `display`, colors, 192/512/maskable icons, description, screenshots (or TODO).
 - [ ] `<meta name="theme-color">` matches the manifest.
 - [ ] SW at root, stable name, registered after `load`, feature-detected, served `no-cache`.
+- [ ] One worker per scope. Any worker the app had before (push, messaging) was merged, not
+      replaced, and its listeners still work (section 1a).
 - [ ] Strategies per request type as chosen at intake; non-GET/auth bypass.
 - [ ] Versioned caches, cleanup in `activate`, expiration limits, only 200s cached.
 - [ ] Self-contained offline page for navigations; navigation preload enabled.

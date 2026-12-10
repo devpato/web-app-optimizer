@@ -18,6 +18,7 @@ evidence, at the start of the first question so the user can correct it in "Othe
 | Data caching | Multi-select: mark the candidate that saves the most requests Recommended. |
 | Offline | SPA: app shell. MPA/static: offline page only. |
 | SW updates | Prompt to reload. |
+| Security headers | Safe headers + report-only CSP when the live HTML lacks framing protection or CSP; skip the question when they're all present, and say so. |
 
 ## Round 1: the work
 
@@ -78,9 +79,15 @@ Ticking an option is the user's decision to cache it, including personal data. F
 - Update on next visit: "No prompt. The new version starts once every tab of the app is closed."
 - Force it immediately: "Takes over open tabs right away. Only safe if the old and new versions work together."
 
-## Round 3: delivery
+## Round 3: security headers and delivery
 
 Skip anything the repo rules already settle; never invent a Jira or ticket key.
+
+**Security headers** (its own question because Focus already has the maximum 4 options): "The
+HTML from `<url or config file>` sends `<none / the list>` of the browser security headers`<, while the API sends them>`. Should I add them? An enforced Content Security Policy is never turned on in this run: it can break the live site, so it ships in report-only mode and switching it on stays a step for you."
+- Safe headers + report-only CSP: "nosniff, referrer, framing protection, HSTS (without subdomains), and permissions and opener policies after checking what the code uses, plus a CSP that only reports violations."
+- Safe headers only: "The same, without a CSP."
+- Skip: "No header changes. What Lighthouse flags goes into the PR as suggestions."
 
 **Branch**: "What should the branch be called, and from which base?` <naming rule found, if any>`"
 - `<rule-conforming name, or perf/web-app-optimizer-<scope>>` from `<default branch>`: "The repo's default branch."

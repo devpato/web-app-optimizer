@@ -1,7 +1,7 @@
 # web-app-optimizer
 
-A [Claude Code](https://claude.com/claude-code) skill that makes a web app faster, installable
-and more accessible, following [web.dev](https://web.dev). It fixes what it safely can, finds
+A [Claude Code](https://claude.com/claude-code) skill that makes a web app faster, installable,
+more accessible and better protected by browser security headers, following [web.dev](https://web.dev). It fixes what it safely can, finds
 API data worth caching, and opens a pull request with a comment on every change, plus a results
 page with charts.
 
@@ -39,8 +39,9 @@ Answering round 3 is your go-ahead to push and open the PR.
 
 1. **Reads the code:** framework, app type, and every API call the frontend makes.
 2. **Measures:** Lighthouse scores, Core Web Vitals, and API requests per screen.
-3. **Fixes**, one commit per area: performance, caching, PWA and offline, and accessibility
-   (WCAG 2.2 AA).
+3. **Fixes**, one commit per area: performance, caching, PWA and offline, accessibility
+   (WCAG 2.2 AA), and security headers (a Content Security Policy is only ever added in
+   report-only mode; turning it on stays your call).
 4. **Verifies:** build, tests, measurements again, and an offline check in a real browser.
 5. **Opens a PR** with a comment on each change, and builds the results page.
 

@@ -226,11 +226,70 @@ body { font-family: "Inter", system-ui, sans-serif; }
 - Prefer `ETag` validators; hashed filenames over query-string cache busters.
 - Where: `nginx.conf` (`location ~* \.(js|css|woff2|png|jpg|webp|avif|svg)$`), `.htaccess`,
   `_headers`, `vercel.json` / `netlify.toml` / `firebase.json` headers, Next `headers()`,
-  Express `express.static(dir, { immutable: true, maxAge: '1y' })`.
+  Express `express.static(dir, { immutable: true, maxAge: '1y' })`, Caddy `header` with a
+  matcher (below).
 - Only apply `immutable` to paths whose filenames really are content-hashed; check the build
   output first. Class R.
 - nginx trap: a `location` block with any `add_header` drops every `add_header` inherited from
   `server`. Repeat the shared headers inside that location (or use an `include` snippet).
+
+### Caddy
+
+Caddy (`server: Caddy` in responses) sets `ETag` and `Last-Modified` itself but sends no
+`Cache-Control` unless told to. A site block for an SPA:
+
+```caddyfile
+example.com {
+	root * /srv/app
+	encode zstd gzip
+
+	@hashed path_regexp -[A-Z0-9]+\.(js|css)$
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+	@unhashed {
+		not path_regexp -[A-Z0-9]+\.(js|css)$
+		not path /api/*
+	}
+	header @unhashed Cache-Control "no-cache"
+
+	header /manifest.webmanifest Content-Type "application/manifest+json"
+
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}
+```
+
+- Build the hash pattern from the real build output (list the dist folder), not from this
+  example. Angular's esbuild builder emits `main-KX4IM5NO.js` and `chunk-*.js` (a dash, then
+  upper-case letters and digits); Vite emits `assets/index-BzX1y2_a.js` (mixed case, `_` and
+  `-`), so for Vite match on the folder instead: `@hashed path /assets/*`. A loose pattern like
+  `-[\w-]+\.` also matches `logo-else-blue.png` and pins an unhashed file for a year. Keep
+  `{n}` quantifiers out of Caddyfile regexes: braces are Caddy's placeholder syntax, and a
+  plain `+` is enough once the pattern is anchored to the extension.
+- Exclude every path that goes to `reverse_proxy` (the `not path /api/*` line). A `header`
+  set on those paths fights the backend's own `Cache-Control`, and an API that sends
+  `no-store` for per-user data must keep it.
+- `header` runs before `try_files` rewrites, so it matches the path the browser asked for.
+  `header /index.html ...` therefore misses every SPA route (`/shop/123`) that is served
+  index.html. Give HTML its header through a catch-all like `@unhashed` above, not by its
+  file name.
+- The unhashed catch-all also covers the service worker script (`no-cache`, as required) and
+  `public/` assets (`/img/`, `/fonts/`). Raising those to a short `max-age` is a **reviewed**
+  choice per the table above; keep the service worker at `no-cache`.
+- Caddy's `file_server` can serve `.webmanifest` as `text/plain` (it depends on the host's
+  MIME table). Check the live `Content-Type`; the `Content-Type` line above fixes it.
+- Where it lives: `Caddyfile` at the repo root or in a `deploy/`/`docker/` folder, or
+  `/etc/caddy/Caddyfile` in a container. A JSON config (`caddy.json`, `caddy adapt` output)
+  uses `handlers: [{ handler: "headers", response: { set: {...} } }]` with matchers instead.
+- Check edits with `caddy validate --config Caddyfile --adapter caddyfile` and `caddy fmt
+  --diff`. Without a local `caddy`: `docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile"
+  caddy caddy validate --config /etc/caddy/Caddyfile`. Can't validate: say so in the PR.
+- Class R when the Caddyfile is in the repo; H (snippet in the PR body) when it isn't.
 
 ## 10. Compression (https://web.dev/articles/reduce-network-payloads-using-text-compression)
 
@@ -238,7 +297,10 @@ body { font-family: "Inter", system-ui, sans-serif; }
   `Content-Encoding` and `Vary: Accept-Encoding`.
 - Static assets: precompress at max level at build (`.br`, `.gz`); dynamic: middle levels.
 - Minify first; compression is additive. Skip already-compressed images.
-- Grep server config for `gzip|brotli`. Class H/R (infra).
+- Grep server config for `gzip|brotli` (Caddy: `encode`, `precompressed`). Class H/R (infra).
+- Caddy: `encode zstd gzip` compresses on the fly, but standard Caddy builds have no
+  on-the-fly Brotli encoder. For Brotli, precompress at build (`.br` files beside the
+  originals) and serve them with `file_server { precompressed br zstd gzip }`.
 
 ## 11. bfcache (https://web.dev/articles/bfcache)
 

@@ -27,6 +27,7 @@ Results page: <link to the published results page, or "attached as results.html"
 | Data cached | ... |
 | Offline level | ... |
 | SW update flow | ... |
+| Security headers | ... |
 
 ## Results
 | Metric | Before | After |
@@ -56,6 +57,12 @@ Drop rows and sections for areas outside the chosen focus (no Offline or SW rows
 - ...
 ### HTTP caching and compression
 - ...
+### Security headers
+| Header | Before | After | Note |
+|---|---|---|---|
+| `X-Frame-Options` / `frame-ancestors` | missing | `DENY` / `'none'` | nothing frames the site |
+| `Content-Security-Policy-Report-Only` | missing | (policy) | enforcement is a step under Needs a human |
+Measured with `curl -sI` on the HTML, a static asset and an API response.
 ### Data caching
 | Data | Endpoint | Today | Volatility (evidence) | Suggestion | Layer | Invalidation | Decision |
 |---|---|---|---|---|---|---|---|
@@ -67,6 +74,8 @@ TTLs are heuristics from the data's observed write paths, not web.dev rules.
 ## Needs a human
 - [ ] `path` - TODO(web-app-optimizer): <what decision is needed>
 - [ ] Color contrast: `#aaa` on `#fff` is 2.3:1 (needs 4.5:1); nearest passing: `#767676`
+- [ ] Enforce the CSP: after about a week with no unexpected Report-Only violations on the main
+      flows, rename `Content-Security-Policy-Report-Only` to `Content-Security-Policy` (`<file>`)
 
 ## Not applied
 - <finding> - <reason: out of scope / regressed metric / needs infra access / user chose safe-only>
